@@ -902,7 +902,41 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<!-- ===== 修复部分：ethers.js 多CDN容灾加载（解决 OKX 钱包 Can't find variable: ethers） ===== -->
+<script>
+(function () {
+    var CDN_LIST = [
+        'https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js',
+        'https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js',
+        'https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js'
+    ];
+    function loadNext(i) {
+        if (typeof window.ethers !== 'undefined') {
+            window.dispatchEvent(new Event('ethersReady'));
+            return;
+        }
+        if (i >= CDN_LIST.length) {
+            console.error('ethers.js 所有CDN加载失败');
+            return;
+        }
+        var s = document.createElement('script');
+        s.src = CDN_LIST[i];
+        s.onload = function () {
+            if (typeof window.ethers !== 'undefined') {
+                window.dispatchEvent(new Event('ethersReady'));
+            } else {
+                loadNext(i + 1);
+            }
+        };
+        s.onerror = function () {
+            loadNext(i + 1);
+        };
+        document.head.appendChild(s);
+    }
+    loadNext(0);
+})();
+</script>
+
 <script>
 (function () {
     'use strict';
@@ -1276,6 +1310,11 @@
 
     async function onConnect() {
         const infoDiv = $('info');
+        if (typeof window.ethers === 'undefined') {
+            infoDiv.innerHTML = '⏳ 正在加载 ethers 组件，请稍候再点击连接...';
+            infoDiv.style.color = '#ffaa88';
+            return;
+        }
         const wallet = getWallet();
         if (!wallet) {
             if (isMobile()) {
